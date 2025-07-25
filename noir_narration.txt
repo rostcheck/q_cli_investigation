@@ -122,7 +122,7 @@ Safe investigation techniques: [pause] When exploring unknown files, start small
 ## Case Closed
 
 [satisfied]
-As I closed my terminal and filed away my notes, I couldn't help but appreciate the elegant design. [pause] Two different tools, built with different technologies, working together seamlessly through shared data formats. [pause] The mystery of the ~/.aws/amazonq/history/ files wasn't a bug or an oversight - [pause] it was a glimpse into the sophisticated architecture that powers the Amazon Q ecosystem.
+As I closed my terminal and filed away my notes, I couldn't help but appreciate the elegant design. [pause] Two different tools, built with different technologies, working together seamlessly through shared data formats. [pause] The mystery of the Amazon Q history files wasn't a bug or an oversight - [pause] it was a glimpse into the sophisticated architecture that powers the Amazon Q ecosystem.
 [default]
 
 Another case closed, [pause] but in this line of work, there's always another mystery waiting just around the corner. [pause] Until next time, [pause] happy investigating!

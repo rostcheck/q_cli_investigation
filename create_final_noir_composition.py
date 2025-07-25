@@ -110,7 +110,7 @@ def generate_title_narration(title_text, voice_id="Ruth", output_file="title_nar
         print_styled(f"❌ Error generating title narration: {e}", Colors.RED)
         return False
 
-def create_final_composition(input_file, output_file, audio_files):
+def create_final_composition(input_file, output_file, audio_files, ruth_duration):
     """Create the final noir composition with downloaded audio files."""
     temp_files = []
     
@@ -163,143 +163,160 @@ def create_final_composition(input_file, output_file, audio_files):
         except:
             main_duration = 120  # fallback
         
-        # New Sequence: Rain fade-up → Piano fade-up → Ruth over piano → Piano fade-out leaving rain at CONSTANT level → Matthew over constant rain → Rain fade-out
+        print_styled("\\n🎬 Creating final noir composition with corrected timeline...", Colors.BLUE)
         
-        # Phase 1: Create sophisticated intro with constant rain level transition
-        print_styled("🎼 Creating sophisticated intro: Rain → Piano → Ruth → Piano fade-out to CONSTANT rain...", Colors.BLUE)
+        # Calculate timeline based on Ruth's ACTUAL duration
+        ruth_start_time = 9  # Ruth starts 9 seconds in
+        ruth_end_time = ruth_start_time + ruth_duration  # Ruth ends when she actually finishes
+        gap_duration = 4    # 4 seconds between Ruth and Matthew
+        matthew_start_time = ruth_end_time + gap_duration  # Matthew starts after the gap
+        matthew_buffer = 5  # 5 seconds after Matthew ends
+        fade_duration = 3   # 3 seconds for final fade-out
+        
+        # Calculate total durations
+        intro_duration = matthew_start_time  # Intro lasts until Matthew starts
+        total_duration = intro_duration + main_duration + matthew_buffer + fade_duration
+        fade_start_time = total_duration - fade_duration
+        
+        print_styled(f"📊 Timeline: Ruth {ruth_start_time}s-{ruth_end_time:.1f}s, Gap {ruth_end_time:.1f}s-{matthew_start_time:.1f}s, Matthew {matthew_start_time:.1f}s+", Colors.BLUE)
+        
+        # Create one continuous rain track with corrected timeline based on Ruth's actual duration
+        print_styled("🌧️ Creating continuous rain track with Ruth's actual timing...", Colors.BLUE)
+        continuous_rain_file = os.path.join(temp_dir, "continuous_rain.mp3")
+        
+        if 'rain' in processed_files:
+            rain_file = processed_files['rain']
+            cmd = [
+                'ffmpeg',
+                '-stream_loop', '30',  # More loops for longer duration
+                '-i', rain_file,
+                '-t', str(int(total_duration + 5)),  # Ensure it's long enough
+                '-af', f'''volume=0.5:eval=frame:volume='
+                    if(lt(t,3), t/3*0.5,
+                    if(lt(t,{ruth_end_time}), 0.5,
+                    if(lt(t,{fade_start_time}), 0.15,
+                    0.15*(1-(t-{fade_start_time})/{fade_duration})
+                    )))'
+                ''',
+                '-y', continuous_rain_file
+            ]
+            subprocess.run(cmd, check=True, capture_output=True)
+            temp_files.append(continuous_rain_file)
+        
+        # Create piano track - NO fading during Ruth, fade out AFTER Ruth actually finishes
+        print_styled("🎹 Creating piano track - steady during Ruth, fade after she finishes...", Colors.BLUE)
+        piano_intro_file = os.path.join(temp_dir, "piano_intro.mp3")
+        
+        if 'jazz' in processed_files:
+            jazz_file = processed_files['jazz']
+            piano_fade_start = ruth_end_time  # Start fading when Ruth actually ends
+            cmd = [
+                'ffmpeg',
+                '-i', jazz_file,
+                '-af', f'volume=0.7,afade=t=in:st=2:d=2,afade=t=out:st={piano_fade_start}:d=2',
+                '-t', str(int(intro_duration)),  # Match actual intro duration
+                '-y', piano_intro_file
+            ]
+            subprocess.run(cmd, check=True, capture_output=True)
+            temp_files.append(piano_intro_file)
+        
+        # Use pre-generated Ruth's title track with proper delay
+        print_styled("🎤 Using pre-generated Ruth's title track with proper timing...", Colors.BLUE)
+        ruth_intro_file = os.path.join(temp_dir, "ruth_intro.mp3")
+        cmd = [
+            'ffmpeg',
+            '-i', "ruth_title_narration.mp3",  # Use pre-generated file
+            '-af', f'volume=1.4,adelay={ruth_start_time}s',  # Ruth starts at calculated time
+            '-t', str(int(intro_duration)),  # Match actual intro duration
+            '-y', ruth_intro_file
+        ]
+        subprocess.run(cmd, check=True, capture_output=True)
+        temp_files.append(ruth_intro_file)
+        
+        # Create the complete intro section with proper duration
+        print_styled("🎼 Mixing intro: Continuous rain + Piano (steady during Ruth) + Ruth...", Colors.BLUE)
         intro_file = os.path.join(temp_dir, "final_intro.mp3")
         
-        if 'rain' in processed_files and 'jazz' in processed_files:
-            rain_file = processed_files['rain']
-            jazz_file = processed_files['jazz']
+        if 'jazz' in processed_files:
             cmd = [
                 'ffmpeg',
-                '-i', rain_file,      # Light rainfall
-                '-i', jazz_file,      # Jazz piano II-V-I
-                '-i', title_file,     # Ruth's dramatic title
+                '-i', continuous_rain_file,
+                '-i', piano_intro_file,
+                '-i', ruth_intro_file,
                 '-filter_complex',
-                # Create high-volume rain for intro (fades in, then stops at 13s)
-                '[0:a]volume=0.8,afade=t=in:st=0:d=3,afade=t=out:st=13:d=0.1[rain_high];'
-                # Create constant low-volume rain (starts at 13s)
-                '[0:a]volume=0.15,afade=t=in:st=13:d=0.1[rain_low];'
-                # Piano fades in at 2 seconds, plays prominently, then fades out at 10 seconds
-                '[1:a]volume=0.9,afade=t=in:st=2:d=2,afade=t=out:st=10:d=3[piano];'
-                # Ruth's title starts at 5 seconds over the piano
-                '[2:a]volume=1.4,adelay=5s[title];'
-                # Mix all layers
-                '[rain_high][rain_low][piano][title]amix=inputs=4:duration=longest[out]',
+                '[0:a][1:a][2:a]amix=inputs=3:duration=shortest[out]',
                 '-map', '[out]',
-                '-t', '15',  # 15-second sophisticated intro
-                '-y', intro_file
-            ]
-        elif 'rain' in processed_files:
-            # Rain and title only if no jazz - use same approach
-            rain_file = processed_files['rain']
-            cmd = [
-                'ffmpeg',
-                '-i', rain_file,
-                '-i', title_file,
-                '-filter_complex',
-                # High-volume rain for intro
-                '[0:a]volume=0.8,afade=t=in:st=0:d=4,afade=t=out:st=8:d=0.1[rain_high];'
-                # Constant low-volume rain
-                '[0:a]volume=0.15,afade=t=in:st=8:d=0.1[rain_low];'
-                '[1:a]volume=1.3,adelay=3s[title];'
-                '[rain_high][rain_low][title]amix=inputs=3:duration=longest[out]',
-                '-map', '[out]',
-                '-t', '12',
+                '-t', str(int(intro_duration)),  # Use calculated intro duration
                 '-y', intro_file
             ]
         else:
-            # Title only fallback
-            cmd = ['cp', title_file, intro_file]
+            # Rain and Ruth only
+            cmd = [
+                'ffmpeg',
+                '-i', continuous_rain_file,
+                '-i', ruth_intro_file,
+                '-filter_complex',
+                '[0:a][1:a]amix=inputs=2:duration=shortest[out]',
+                '-map', '[out]',
+                '-t', str(int(intro_duration)),  # Use calculated intro duration
+                '-y', intro_file
+            ]
         
         subprocess.run(cmd, check=True, capture_output=True)
         temp_files.append(intro_file)
         
-        # Phase 2: Create main narration with CONSTANT rain background (ensuring full narration)
-        print_styled("🎙️ Adding CONSTANT rain background to Matthew's FULL narration...", Colors.BLUE)
-        main_with_bg_file = os.path.join(temp_dir, "main_with_rain.mp3")
+        # Create main narration section with 5-second buffer after Matthew
+        print_styled("🎙️ Creating main section: Matthew + 5-second buffer + continuous rain...", Colors.BLUE)
+        main_section_file = os.path.join(temp_dir, "main_section.mp3")
         
-        if 'rain' in processed_files:
-            rain_file = processed_files['rain']
-            
-            # First, create a longer rain track by looping the original at CONSTANT 0.15 level
-            extended_rain_file = os.path.join(temp_dir, "extended_rain.mp3")
-            cmd = [
-                'ffmpeg',
-                '-stream_loop', '10',  # Loop 10 times to ensure we have enough
-                '-i', rain_file,
-                '-t', str(int(main_duration + 20)),  # Ensure it's long enough
-                '-af', 'volume=0.15',  # CONSTANT volume level - no fades
-                '-y', extended_rain_file
-            ]
-            subprocess.run(cmd, check=True, capture_output=True)
-            temp_files.append(extended_rain_file)
-            
-            # Now mix with the main narration at constant level
-            cmd = [
-                'ffmpeg',
-                '-i', input_file,         # Matthew's COMPLETE narration
-                '-i', extended_rain_file, # Extended rain background at constant level
-                '-filter_complex',
-                '[0:a]volume=1.0[main];'
-                '[1:a][main]amix=inputs=2:duration=first[out]',
-                '-map', '[out]',
-                '-y', main_with_bg_file
-            ]
-        else:
-            # Just copy the full narration if no rain
-            cmd = ['cp', input_file, main_with_bg_file]
-        
+        # Extract the main narration portion of the continuous rain (starts after intro)
+        main_rain_duration = main_duration + matthew_buffer
+        main_rain_file = os.path.join(temp_dir, "main_rain.mp3")
+        cmd = [
+            'ffmpeg',
+            '-i', continuous_rain_file,
+            '-ss', str(int(intro_duration)),  # Start after actual intro duration
+            '-t', str(int(main_rain_duration)),
+            '-y', main_rain_file
+        ]
         subprocess.run(cmd, check=True, capture_output=True)
-        temp_files.append(main_with_bg_file)
+        temp_files.append(main_rain_file)
         
-        # Phase 3: Create outro that starts 6 seconds before Matthew ends and fades out
-        print_styled("🌧️ Creating outro: Rain fades out starting 6 seconds before Matthew ends...", Colors.BLUE)
-        outro_file = os.path.join(temp_dir, "final_outro.mp3")
-        
-        if 'rain' in processed_files:
-            rain_file = processed_files['rain']
-            cmd = [
-                'ffmpeg',
-                '-i', rain_file,      # Light rainfall
-                '-filter_complex',
-                # Rain at constant 0.15 level, then fades out over 6 seconds
-                '[0:a]volume=0.15,afade=t=out:st=0:d=6[out]',
-                '-map', '[out]',
-                '-t', '6',  # 6-second fade-out outro
-                '-y', outro_file
-            ]
-        else:
-            # Silence fallback
-            cmd = [
-                'ffmpeg', '-f', 'lavfi', '-i', 'anullsrc=duration=6',
-                '-y', outro_file
-            ]
-        
+        # Create Matthew with 5-second buffer of silence (gap is already built into timeline)
+        matthew_with_buffer_file = os.path.join(temp_dir, "matthew_with_buffer.mp3")
+        cmd = [
+            'ffmpeg',
+            '-i', input_file,
+            '-af', f'apad=pad_dur={matthew_buffer}',  # Add 5 seconds of silence after Matthew
+            '-y', matthew_with_buffer_file
+        ]
         subprocess.run(cmd, check=True, capture_output=True)
-        temp_files.append(outro_file)
+        temp_files.append(matthew_with_buffer_file)
         
-        # Phase 4: Final assembly with outro overlapping the last 6 seconds of narration
-        print_styled("🎭 Final assembly: Outro fades out during last 6 seconds of Matthew's narration...", Colors.BLUE)
+        # Mix Matthew (with buffer) with the rain portion
+        cmd = [
+            'ffmpeg',
+            '-i', matthew_with_buffer_file,  # Matthew + 5s buffer
+            '-i', main_rain_file,            # Rain portion for main section
+            '-filter_complex',
+            '[0:a]volume=1.0[main];'
+            '[1:a][main]amix=inputs=2:duration=first[out]',  # Use first to preserve full Matthew duration
+            '-map', '[out]',
+            '-y', main_section_file
+        ]
+        subprocess.run(cmd, check=True, capture_output=True)
+        temp_files.append(main_section_file)
         
-        # Calculate where to start the outro fade (6 seconds before narration ends)
-        intro_duration = 15  # seconds
-        outro_start_time = intro_duration + main_duration - 6
+        # Final assembly: Simply concatenate intro and main (rain fade-out is built into the continuous track)
+        print_styled("🎭 Final assembly: Concatenating intro + main with built-in rain fade...", Colors.BLUE)
         
         cmd = [
             'ffmpeg',
             '-i', intro_file,
-            '-i', main_with_bg_file,
-            '-i', outro_file,
+            '-i', main_section_file,
             '-filter_complex',
-            # Concatenate intro and main narration
-            f'[0:a][1:a]concat=n=2:v=0:a=1[main_complete];'
-            # Delay the outro to start 6 seconds before narration ends
-            f'[2:a]adelay={int(outro_start_time * 1000)}[outro_delayed];'
-            # Mix the complete narration with the delayed outro fade
-            '[main_complete][outro_delayed]amix=inputs=2:duration=longest[mixed];'
+            # Simple concatenation - the rain fade is already built into the continuous track
+            '[0:a][1:a]concat=n=2:v=0:a=1[mixed];'
             # Apply professional mastering
             '[mixed]loudnorm=I=-16:LRA=11:TP=-1.5[out]',
             '-map', '[out]',
@@ -339,9 +356,21 @@ def main():
     print("• Matthew's smooth main narration")
     print("• Professional mixing and mastering")
     
-    # Check dependencies
-    if not check_dependencies():
-        print_styled("❌ Missing dependencies. Please ensure ffmpeg and AWS credentials are available.", Colors.RED)
+    # Check for pre-generated Ruth title narration
+    if not os.path.exists("ruth_title_narration.mp3"):
+        print_styled("❌ Ruth title narration not found. Please run generate_ruth_title_narration.py first.", Colors.RED)
+        return
+    
+    # Get Ruth's actual duration
+    try:
+        result = subprocess.run([
+            'ffprobe', '-v', 'quiet', '-show_entries', 'format=duration',
+            '-of', 'csv=p=0', "ruth_title_narration.mp3"
+        ], capture_output=True, text=True, check=True)
+        ruth_duration = float(result.stdout.strip())
+        print_styled(f"📏 Ruth's narration duration: {ruth_duration:.2f} seconds", Colors.GREEN)
+    except:
+        print_styled("❌ Could not determine Ruth's narration duration", Colors.RED)
         return
     
     # Load downloaded audio files
@@ -370,7 +399,7 @@ def main():
     print_styled(f"\\n🎬 Creating final composition: {output_file}", Colors.BLUE)
     
     # Create final composition
-    if create_final_composition(input_file, output_file, audio_files):
+    if create_final_composition(input_file, output_file, audio_files, ruth_duration):
         print_styled("\\n🎉 FINAL NOIR DETECTIVE AUDIO PRODUCTION COMPLETED! 🎉", Colors.GREEN + Colors.BOLD)
         print(f"📂 Final file: {output_file}")
         print("💡 You can play it using QuickLook (spacebar) or any audio player")
