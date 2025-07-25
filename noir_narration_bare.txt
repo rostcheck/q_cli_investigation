@@ -1,0 +1,128 @@
+# The Case of the Mysterious History Files: An AWS Q CLI Investigation.
+
+It was a foggy Tuesday morning when the case landed on my desk.  A client had discovered strange JSON files lurking in their ~/.aws/amazonq/history/ directory - files that seemed to contain fragments of conversations, yet weren't referenced anywhere in the official documentation. 
+
+"What are these files?" they asked.  "Where did they come from, and what secrets do they hold?" 
+
+As a digital detective specializing in AWS mysteries, I knew this wouldn't be a simple case.  The files had all the markings of a classic enigma:  obscure formats,  cryptic naming patterns,  and connections to technologies that weren't immediately apparent. 
+
+Armed with nothing but command-line tools and determination, I set out to uncover the truth behind these mysterious history files.
+
+## The Initial Discovery
+
+
+My investigation began where all good technical mysteries start - in the terminal.  The client had noticed these files while exploring their AWS configuration directory.
+
+
+A collection of JSON files with cryptic hexadecimal identifiers, varying dramatically in size from 1.5 K to 464 K.  Some appeared to be templates or empty structures, while others contained substantial data.  But what data?  And why were they here?
+
+## The First Clue: File Format Analysis
+
+
+I began by examining one of the smaller files, careful not to overwhelm my investigation tools.  In this line of work, you learn quickly that some files are dangerous to open fully - they can flood your context window with so much data that your cognitive processes grind to a halt.  A rookie mistake I wasn't about to make.
+
+
+The structure was immediately recognizable to an experienced eye - this was a LokiJS database file, a lightweight document-oriented database commonly used in JavaScript applications.  But why would the Amazon Q CLI, written in Rust, be using a JavaScript database format?
+
+## The Dangerous Territory: Examining Larger Files
+
+
+I needed to look at the larger files, but here's where things get tricky.  Opening a 464 K JSON file directly could be disastrous for my investigation tools.  In this business, we call it "context overflow" - when a file is so large that attempting to process it all at once causes your cognitive systems to fail.
+
+
+Instead, I used specialized tools to safely extract just the structure.
+
+The structure was consistent with the smaller files - definitely LokiJS.  But what was inside the collections?
+
+
+Tabs?  This was getting interesting.  Let's see if there's any data.
+
+
+One data entry.  Now we're getting somewhere.  But what's in it?
+
+Conversations!  Now we're onto something.  But how many?
+
+And the critical clue:
+
+ "V S Code"  -  now *that* was unexpected.  These files weren't primarily for the CLI at all!
+
+
+## The Official Storage: SQLite Database
+
+
+While investigating these mysterious JSON files, I couldn't ignore the official storage mechanism for Amazon Q CLI conversations.  The CLI stores its complete conversation history in a SQLite database located in the Application Support directory.
+
+
+This database contains the entire transcript of your conversations with Amazon Q, including all messages, tool uses, and results.  It's what enables the powerful resume flag in the Q CLI, allowing you to pick up conversations exactly where you left off.
+
+
+But here's where things get dangerous for digital detectives like myself -  the conversation entries in this SQLite database are stored as single enormous lines of JSON.  Even a simple head command on these entries could flood your context window with megabytes of data, causing cognitive overload and investigation failure.
+
+
+To safely examine this database, you need specialized techniques.
+
+This approach prevents the dreaded context overflow that has claimed many an investigator before me.
+
+## The Source Code Investigation
+
+
+To truly understand these files, I needed to examine the Amazon Q CLI source code.  I cloned the repository and began searching for clues.
+
+
+Interesting.  No direct references to LokiJS in the Rust code.  What about references to the history directory?
+
+Even more curious.  The CLI code didn't seem to be directly interacting with these files.  But then I found something:
+
+References to V S Code throughout the codebase!  The CLI was clearly designed to work alongside the V S Code extension, but the history files themselves weren't directly referenced.
+
+## The Case Breaks Open: The V S Code Connection
+
+
+The pieces finally came together.  These LokiJS files weren't primarily for the CLI at all -  they were created and used by the Amazon Q Developer extension for V S Code!  The clientType field explicitly set to "V S code" was the smoking gun.
+
+
+V S Code extensions are typically built using web technologies (JavaScript/TypeScript), which explains the use of LokiJS - a popular JavaScript document database.  The CLI, meanwhile, uses its own SQLite database for conversation storage, which powers features like the resume flag.
+
+The resume flag is particularly important for CLI users - it allows you to continue a previous conversation exactly where you left off.  This works because the SQLite database stores complete conversation histories, unlike the LokiJS files which appear to be more focused on the V S Code extension's needs.
+
+## The Final Revelation
+
+
+So what are these files really for?  They appear to be:
+
+
+Created and primarily used by the Amazon Q Developer extension for V S Code.
+
+Possibly accessed by the Amazon Q CLI for interoperability with the V S Code extension.
+
+Using LokiJS as a lightweight, document-oriented database for storing chat history.
+
+Not directly referenced in the Amazon Q CLI source code, suggesting they are managed by a different component.
+
+Separate from the main CLI chat history, which is stored in the SQLite database.
+
+
+This explains why these files appeared to be "incomplete transcripts" -  they were never meant to be the primary storage for the CLI's chat history, but rather a format used by the V S Code extension that the CLI might interact with for cross-tool compatibility.
+
+
+## Lessons for the Curious Investigator
+
+
+If you're exploring the inner workings of Amazon Q CLI yourself, remember these key points:
+
+
+Mind the context window:  Large JSON files, especially those in the SQLite database, can easily overwhelm your tools if not handled carefully.  Always use tools like jq to extract only what you need.
+
+The resume flag:  This powerful feature relies on the SQLite database at ~/Library/Application Support/amazon-q/data.sqlite3, not the LokiJS files in ~/.aws/amazonq/history/.
+
+Cross-tool integration:  Amazon Q exists across multiple interfaces (CLI, V S Code, etc.), and these tools may share data in ways that aren't immediately obvious.
+
+Safe investigation techniques:  When exploring unknown files, start small and use tools that let you examine structure before content.
+
+## Case Closed
+
+
+As I closed my terminal and filed away my notes, I couldn't help but appreciate the elegant design.  Two different tools, built with different technologies, working together seamlessly through shared data formats.  The mystery of the ~/.aws/amazonq/history/ files wasn't a bug or an oversight -  it was a glimpse into the sophisticated architecture that powers the Amazon Q ecosystem.
+
+
+Another case closed,  but in this line of work, there's always another mystery waiting just around the corner.  Until next time,  happy investigating!

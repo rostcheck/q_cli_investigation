@@ -1,0 +1,65 @@
+Wikimedia Commons API
+Yes, there is an API for searching and downloading content from Wikimedia Commons. The MediaWiki API allows users to query and retrieve information about files, including images, audio, and video, without needing a bot account.
+
+To search for images, you can use the action=query with list=allimages or generator=search to simulate the Wikimedia Commons search.
+ For example, you can use the following URL to search for images related to "orange":
+
+https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=orange&gsrnamespace=6&format=json 
+
+Additionally, you can use the action=query with list=categorymembers to get images from a specific category. For instance, to get images from the "Watercolor paintings" category, you can use:
+
+https://commons.wikimedia.org/w/api.php?action=query&list=categorymembers&cmtitle=Category%20paintings&cmlimit=100&cmtype=file&format=json 
+
+To get the actual URLs of the images, you can pass the results into the prop=imageinfo module with iiprop=url.
+
+There are also tools and scripts available, such as the commons-downloader script, which can bulk-download images from Wikimedia Commons using the API.
+
+For Python developers, the Wikimedia API can be accessed using the requests library. Here is an example of how to get the URL of a file:
+
+import requests
+
+file = 'File:The_Blue_Marble.jpg'
+headers = {
+    'User-Agent': 'YOUR_APP_NAME (YOUR_EMAIL_OR_CONTACT_PAGE)'
+}
+base_url = 'https://api.wikimedia.org/core/v1/commons/file/'
+url = base_url + file
+response = requests.get(url, headers=headers)
+
+This will return the URL of the file, which you can then use to download the image.
+
+It is important to note that the API has rate limits, and users should respect these to avoid being banned.
+ If you need to download a large number of files, you may need to split the list into smaller parts and make multiple requests.
+
+ How do I search for audio?
+Found 6 relevant pages for: "Wikimedia Commons audio search API"
+
+🌐
+🌐
+🌐
+🌐
++2
+To search for audio files on Wikimedia Commons and retrieve them using an API, you can use the Wikimedia API to systematically access files based on categories or specific search parameters.
+
+For example, you can query audio files by using the categorymembers API call to retrieve files under a specific category such as Category:Sound or Category:Lingua_Libre_pronunciation-ory:
+
+https://commons.wikimedia.org/w/api.php?action=query&list=categorymembers&cmtitle=Category:Sound&cmtype=file&format=json
+
+This will return a JSON response containing a list of audio files, including metadata such as file names and descriptions. To specifically download audio files, you can extract the file name from the response and construct a direct download link using the file endpoint:
+
+import requests
+
+file = 'File:Wikipedia-Morse.ogg'
+headers = {
+    'User-Agent': 'YOUR_APP_NAME (YOUR_EMAIL_OR_CONTACT_PAGE)'
+}
+base_url = 'https://api.wikimedia.org/core/v1/commons/file/'
+url = base_url + file
+response = requests.get(url, headers=headers)
+The response will include the file's title, description URL, and the original file URL which can be used to download the audio file directly.
+
+For downloading a dataset of audio files, you can iterate through the list of files obtained from the API and apply the same download procedure to each file.
+
+If you are interested in a specific collection such as Lingua Libre pronunciation recordings, they offer direct dataset downloads on their website: lingualibre.org/wiki/Help.
+
+When working with the API, ensure that you respect the terms of service and rate-limiting guidelines to avoid overloading the servers.

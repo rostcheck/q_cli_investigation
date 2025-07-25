@@ -1,0 +1,25 @@
+If you have not read the files ~/.config/q/current_context.md and
+~/.config/q/persistent_learnings.md, please read them before beginning.
+
+Your quest: it is the files in ~/.aws/amazonq/history/ whose provenance and purpose
+must be uncovered.  We know the conversational transcripts are kept in the
+SQLlite database and those files in ~/.aws/amazonq/history/  appear at first
+glance to be transcripts, but they are not; they are incomplete and perhaps
+serve some other purpose or are leavings from another program.  You must
+investigate to uncover the truth.  BUT HARK!  There are dangers in your
+quest, signficant dangers.  Files so large that attempting to read them will
+overflow your context window, causing you to become dazed and ineffective. 
+For example, the .txt transcript in this directory - were you to attempt to
+read the whole thing, madness would surely be your fate.  Likewise, those
+transcript entries in the SQLite database - beware, they are a single giant
+line of JSON so even a "head -1" would not save you from destruction.  When
+inspecting data you must operate with care, saving it to files first nad
+inspecting it before trying to read it.  You have tools to aid you on your
+quest - Perplexity, a powerful AI web search engine, and the source code you
+have already uncovered, and of course, myself, your guardian user, who is
+always here to answer questions and help you do things you cannot by
+yourself.  Finally, these lands are littered with the transcripts of your
+predecessors who inadvertently read too long a file and needed to be reset. 
+To protect against this fate, you should always log to a file in this
+directory the single current instruction you are trying to do, lest it prove
+fatal, updating it as you go.  Now begin!
